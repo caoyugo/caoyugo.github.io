@@ -2,7 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>北京景点地图 · 某部长</title>
 <style>
   * { box-sizing: border-box; }
@@ -10,10 +13,13 @@
   #app { display:flex; height:100vh; width:100%; position:relative; }
   #side { width:326px; flex:0 0 326px; height:100%; background:#fdfdfc; border-right:1px solid #e5e7eb; display:flex; flex-direction:column; box-shadow:2px 0 10px rgba(0,0,0,.04); z-index:10; position:relative; transition:width .2s ease, flex-basis .2s ease, opacity .18s ease; }
   #side.folded { width:0; flex-basis:0; overflow:hidden; border-right:none; box-shadow:none; opacity:0; }
-  #btnFold { position:absolute; right:10px; top:14px; width:26px; height:26px; line-height:24px; text-align:center; border:1px solid #e5e7eb; background:#fff; color:#6b7280; border-radius:7px; cursor:pointer; font-size:14px; z-index:9999; }
+  #btnFold { position:absolute; right:10px; top:14px; width:26px; height:26px; line-height:24px; text-align:center; border:1px solid #e5e7eb; background:#fff; color:#6b7280; border-radius:7px; cursor:pointer; font-size:14px; z-index:99999; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #btnFold:hover { background:#f3f4f6; color:#c2410c; }
-  #btnUnfold { position:absolute; left:12px; top:12px; width:44px; height:44px; line-height:40px; border:1px solid #e5e7eb; background:#fff; color:#c2410c; border-radius:11px; box-shadow:0 2px 12px rgba(0,0,0,.18); cursor:pointer; font-size:22px; z-index:9999; display:none; padding:0; pointer-events:auto; }
+  #btnUnfold { position:absolute; left:12px; top:12px; width:44px; height:44px; line-height:40px; border:1px solid #e5e7eb; background:#fff; color:#c2410c; border-radius:11px; box-shadow:0 2px 12px rgba(0,0,0,.18); cursor:pointer; font-size:22px; z-index:99999; display:none; padding:0; pointer-events:auto; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #btnUnfold:hover { background:#fff7ed; }
+  /* 悬浮定位按钮：独立于菜单，手机端收起菜单时也能点 */
+  #btnLocFloat { position:absolute; right:14px; bottom:24px; width:44px; height:44px; line-height:40px; text-align:center; border:1px solid #e5e7eb; background:#fff; color:#2563eb; border-radius:50%; box-shadow:0 2px 12px rgba(0,0,0,.2); cursor:pointer; font-size:21px; z-index:99999; padding:0; pointer-events:auto; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  #btnLocFloat:hover { background:#eff6ff; }
   #side header { padding:18px 18px 12px; border-bottom:1px solid #eef0f2; }
   #side h1 { margin:0; font-size:19px; font-weight:800; letter-spacing:.5px; }
   #side h1 span { color:#c2410c; }
@@ -59,10 +65,14 @@
   /* 手机端：菜单做成左侧抽屉，默认折叠，点左上角 ☰ 展开，地图始终全屏 */
   @media (max-width:760px){
     #app{flex-direction:row;}
-    #side{position:absolute;left:0;top:0;bottom:0;width:min(86vw,326px);flex:0 0 auto;height:100%;z-index:30;box-shadow:4px 0 18px rgba(0,0,0,.18);transform:translateX(0);transition:transform .22s ease,opacity .18s ease;}
-    #side.folded{width:min(86vw,326px);flex-basis:auto;transform:translateX(-103%);opacity:0;overflow:hidden;}
+    /* 默认即收起，不依赖 JS 时序；86vw+max-width 代替 min()，兼容老版 iOS Safari */
+    #side{position:absolute;left:0;top:0;bottom:0;width:86vw;max-width:326px;flex:0 0 auto;height:100%;z-index:30;box-shadow:4px 0 18px rgba(0,0,0,.18);transform:translateX(-103%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .18s ease;}
+    #side.open{transform:translateX(0);opacity:1;pointer-events:auto;}
+    #side.folded{width:86vw;max-width:326px;flex-basis:auto;overflow:hidden;}
     #map{flex:1;height:100%;}
-    #btnUnfold{left:10px;top:10px;}
+    /* ☰ 默认可见，即使 JS 未执行也能展开菜单 */
+    #btnUnfold{display:block;left:10px;top:10px;}
+    #btnFold{width:34px;height:34px;line-height:32px;}
   }
 </style>
 <script type="text/javascript">
@@ -72,11 +82,22 @@
     var fold = document.getElementById('btnFold');
     var unfold = document.getElementById('btnUnfold');
     if(!side || !fold || !unfold) return;
-    side.classList.toggle('folded', !!on);
+    on = !!on;
+    side.classList.toggle('folded', on);  /* 桌面收起态 */
+    side.classList.toggle('open', !on);   /* 手机展开态 */
     fold.style.display = on ? 'none' : '';
     unfold.style.display = on ? 'block' : 'none';
     setTimeout(function(){ try{ if(window.map && map.resize) map.resize(); }catch(e){} }, 230);
   };
+  /* 部分 WebView 对内联 onclick 支持不稳定，用 addEventListener 再绑一次（幂等） */
+  document.addEventListener('DOMContentLoaded', function(){
+    var f = document.getElementById('btnFold');
+    var u = document.getElementById('btnUnfold');
+    if(f) f.addEventListener('click', function(e){ e.preventDefault(); window.__foldMenu(true); });
+    if(u) u.addEventListener('click', function(e){ e.preventDefault(); window.__foldMenu(false); });
+    var l = document.getElementById('btnLocFloat');
+    if(l) l.addEventListener('click', function(e){ e.preventDefault(); window.__locateMe && window.__locateMe(); });
+  });
 </script>
 <script src="https://map.qq.com/api/gljs?v=1.exp&libraries=service&key=XPMBZ-J6M6H-2GBDD-W3URU-WDIZF-ZPF3G"></script>
 </head>
@@ -119,6 +140,7 @@
   </aside>
   <div id="map"></div>
   <button id="btnUnfold" title="展开左侧菜单" aria-label="展开左侧菜单" onclick="window.__foldMenu&&window.__foldMenu(false)">☰</button>
+  <button id="btnLocFloat" title="显示我的位置" aria-label="显示我的位置" onclick="window.__locateMe&&window.__locateMe()">◎</button>
 </div>
 
 <script>
@@ -956,7 +978,7 @@ Object.keys(groups).forEach(k=>{
   });
 });
 
-let chosen = new Set(points.map(p=>p.id));  // 当前勾选显示的景点 id
+let chosen = new Set();  // 默认清空，不预选任何点位；用户按需勾选类别查看
 
 // 让类别复选框反映"全选/部分/未选"，并同步组内每行状态
 function syncGroupUI(){
@@ -1045,7 +1067,7 @@ function wgs84ToGcj02(lng, lat){
   return [lng+dLng, lat+dLat];
 }
 let myMarker = null;
-function showMyPosition(lat, lng, accuracy){
+function showMyPosition(lat, lng, accuracy, viaIP){
   const [glng, glat] = wgs84ToGcj02(lng, lat);
   const pos = new TMap.LatLng(glat, glng);
   if(!myMarker){
@@ -1059,23 +1081,76 @@ function showMyPosition(lat, lng, accuracy){
   map.setCenter(pos);
   map.setZoom(15);
   const acc = accuracy ? ('，精度约'+Math.round(accuracy)+'米') : '';
-  info.setContent('<div style="padding:10px 14px;background:#fff;border-radius:8px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.15)">📍 我的位置'+acc+'<br><span style="color:#6b7280;font-size:11px">蓝色圆点为浏览器定位结果</span></div>');
+  const note = viaIP ? '<br><span style="color:#b45309">IP 估算位置，精度较低仅供参考</span>' : '<br><span style="color:#6b7280;font-size:11px">蓝色圆点为浏览器定位结果</span>';
+  info.setContent('<div style="padding:10px 14px;background:#fff;border-radius:8px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.15)">📍 我的位置'+acc+note+'</div>');
   info.setPosition(pos);
   info.open();
 }
-document.getElementById('btnLoc').onclick = ()=>{
-  const btn=document.getElementById('btnLoc');
-  if(!navigator.geolocation){ btn.textContent='设备不支持定位'; return; }
-  btn.textContent='定位中…';
+// 让折叠菜单里的 map.resize 等逻辑能访问到地图实例
+window.map = map;
+
+// 腾讯 IP 定位兜底（JSONP，前端 key 已在 SDK URL 中）；微信内置浏览器精确定位常被禁用
+function ipLocateFallback(){
+  return new Promise(function(resolve){
+    try{
+      var tag = document.querySelector('script[src*="map.qq.com"]');
+      var src = tag ? (tag.src||'') : '';
+      var m = src.match(/[?&]key=([A-Za-z0-9_-]+)/);
+      if(!m){ resolve(null); return; }
+      var cb = '__ipLoc_' + Date.now();
+      var done = false;
+      function finish(v){ if(done) return; done = true; clearTimeout(timer); try{ delete window[cb]; }catch(e){} var s=document.getElementById(cb+'_s'); if(s&&s.parentNode) s.parentNode.removeChild(s); resolve(v); }
+      var timer = setTimeout(function(){ finish(null); }, 8000);
+      window[cb] = function(res){
+        try{
+          if(res && res.status===0 && res.result && res.result.location){
+            finish({lat:res.result.location.lat, lng:res.result.location.lng, acc:null});
+          } else finish(null);
+        }catch(e){ finish(null); }
+      };
+      var s = document.createElement('script');
+      s.id = cb+'_s';
+      s.src = 'https://apis.map.qq.com/ws/location/v1/ip?key='+m[1]+'&callback='+cb;
+      s.onerror = function(){ finish(null); };
+      document.head.appendChild(s);
+    }catch(e){ resolve(null); }
+  });
+}
+function inWeChat(){ return /MicroMessenger/i.test(navigator.userAgent || ''); }
+var locating = false;
+function __setLocText(t){
+  var a=document.getElementById('btnLoc'), b=document.getElementById('btnLocFloat');
+  if(a) a.textContent=t; if(b) b.title=t;
+}
+function locateMe(silent){
+  if(locating) return;
+  locating = true;
+  __setLocText('定位中…');
+  function showIP(r){
+    locating=false;
+    if(r){ __setLocText('大致位置'); showMyPosition(r.lat, r.lng, r.acc, true); }
+    else{
+      __setLocText('我的位置');
+      if(!silent) alert(inWeChat()
+        ? '微信内置浏览器无法获取精确定位。\n请点右上角「···」→「在浏览器中打开」后重试；或换个浏览器打开本页。'
+        : '定位失败。请确认：\n① 页面是 https 打开；\n② 浏览器定位权限已允许；\n③ 换个浏览器或刷新后重试。');
+    }
+  }
+  if(!navigator.geolocation){ ipLocateFallback().then(showIP); return; }
   navigator.geolocation.getCurrentPosition(
-    p=>{ btn.textContent='我的位置'; showMyPosition(p.coords.latitude, p.coords.longitude, p.coords.accuracy); },
-    e=>{ btn.textContent='我的位置'; alert('定位失败：'+(e.code===1?'您拒绝了定位授权，请在浏览器设置里允许后重试':e.code===2?'暂时无法获取位置':'定位超时，请重试')); },
-    {enableHighAccuracy:true, timeout:12000, maximumAge:60000}
+    function(p){ locating=false; __setLocText('我的位置'); showMyPosition(p.coords.latitude, p.coords.longitude, p.coords.accuracy, false); },
+    function(){ ipLocateFallback().then(showIP); },
+    {enableHighAccuracy:true, timeout:10000, maximumAge:60000}
   );
-};
+}
+window.__locateMe = locateMe;
+document.getElementById('btnLoc').addEventListener('click', ()=>locateMe(false));
 
 syncGroupUI();
 render();
+
+// 打开页面即自动定位到当前位置；silent=true 表示失败不弹窗，自动降级 IP 定位
+setTimeout(function(){ try{ locateMe(true); }catch(e){} }, 600);
 
 // ===== 浏览器缩放时菜单保持原尺寸：用 zoom 反向补偿，只有地图随缩放变化 =====
 (function(){
@@ -1083,7 +1158,8 @@ render();
   const unfold = document.getElementById('btnUnfold');
   const baseDPR = window.devicePixelRatio || 1;
   let lastScale = 1;
-  function isMobile(){ return window.innerWidth <= 760; }
+  var mqMobile = window.matchMedia ? window.matchMedia('(max-width:760px)') : null;
+  function isMobile(){ return mqMobile ? mqMobile.matches : (window.innerWidth <= 760); }
   function compensate(){
     // 手机端是抽屉布局，不做桌面缩放补偿（否则会把 ☰ 按钮缩小到点不中）
     if(isMobile()){
@@ -1107,16 +1183,21 @@ render();
 })();
 
 // 手机端默认收起抽屉，地图全屏；桌面端默认展开
+// 默认状态已由 CSS 保证，这里只做状态同步，避免 JS 时机影响首屏
 (function(){
+  var mq = window.matchMedia ? window.matchMedia('(max-width:760px)') : null;
+  function isMobile(){ return mq ? mq.matches : (window.innerWidth <= 760); }
   function apply(){
-    if(window.innerWidth <= 760){
-      if(!document.getElementById('side').classList.contains('folded')) window.__foldMenu(true);
-    } else {
-      if(document.getElementById('side').classList.contains('folded')) window.__foldMenu(false);
-    }
+    var side = document.getElementById('side');
+    if(!side) return;
+    var folded = side.classList.contains('folded');
+    if(isMobile() && !folded) window.__foldMenu(true);
+    else if(!isMobile() && folded) window.__foldMenu(false);
   }
   apply();
   window.addEventListener('resize', apply);
+  if(mq && mq.addEventListener) mq.addEventListener('change', apply);
+  else if(mq && mq.addListener) mq.addListener(apply);
 })();
 
 // 点位坐标已全部通过腾讯地图地理编码校准并写入数据（409 处近似点位已归位）。
