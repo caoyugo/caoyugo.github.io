@@ -67,7 +67,7 @@
     #app{flex-direction:row;}
     /* 默认即收起，不依赖 JS 时序；86vw+max-width 代替 min()，兼容老版 iOS Safari */
     #side{position:absolute;left:0;top:0;bottom:0;width:86vw;max-width:326px;flex:0 0 auto;height:100%;z-index:30;box-shadow:4px 0 18px rgba(0,0,0,.18);transform:translateX(-103%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .18s ease;}
-    #side.open{transform:translateX(0);opacity:1;pointer-events:auto;}
+    #side.open{transform:translateX(0);opacity:1;pointer-events:auto;z-index:1000;}
     #side.folded{width:86vw;max-width:326px;flex-basis:auto;overflow:hidden;}
     #map{flex:1;height:100%;}
     /* ☰ 默认可见，即使 JS 未执行也能展开菜单 */
@@ -81,12 +81,18 @@
     var side = document.getElementById('side');
     var fold = document.getElementById('btnFold');
     var unfold = document.getElementById('btnUnfold');
+    var locFloat = document.getElementById('btnLocFloat');
     if(!side || !fold || !unfold) return;
     on = !!on;
     side.classList.toggle('folded', on);  /* 桌面收起态 */
     side.classList.toggle('open', !on);   /* 手机展开态 */
     fold.style.display = on ? 'none' : '';
     unfold.style.display = on ? 'block' : 'none';
+    /* 手机端展开菜单时隐藏悬浮定位按钮：它 z-index 99999 会盖住菜单导致点击穿透 */
+    if(locFloat){
+      var isM = window.matchMedia ? window.matchMedia('(max-width:760px)').matches : (window.innerWidth<=760);
+      locFloat.style.display = (isM && !on) ? 'none' : '';
+    }
     setTimeout(function(){ try{ if(window.map && map.resize) map.resize(); }catch(e){} }, 230);
   };
   /* 部分 WebView 对内联 onclick 支持不稳定，用 addEventListener 再绑一次（幂等） */
