@@ -66,8 +66,9 @@
   @media (max-width:760px){
     #app{flex-direction:row;}
     /* 默认即收起，不依赖 JS 时序；86vw+max-width 代替 min()，兼容老版 iOS Safari */
-    #side{position:absolute;left:0;top:0;bottom:0;width:86vw;max-width:326px;flex:0 0 auto;height:100%;z-index:30;box-shadow:4px 0 18px rgba(0,0,0,.18);transform:translateX(-103%);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .18s ease;}
-    #side.open{transform:translateX(0);opacity:1;pointer-events:auto;z-index:1000;touch-action:pan-y;}
+    /* WebKit 合成层 hit-test 错位：弃用 transform/opacity，改用 left + visibility */
+    #side{position:absolute;left:-110% !important;top:0;bottom:0;width:86vw;max-width:326px;flex:0 0 auto;height:100%;z-index:1000;box-shadow:4px 0 18px rgba(0,0,0,.18);visibility:hidden !important;pointer-events:none !important;-webkit-tap-highlight-color:transparent;}
+    #side.open{left:0 !important;visibility:visible !important;pointer-events:auto !important;touch-action:pan-y;}
     #side #cats{-webkit-overflow-scrolling:touch;touch-action:pan-y;}
     #map{pointer-events:auto;}
     #side.folded{width:86vw;max-width:326px;flex-basis:auto;overflow:hidden;}
@@ -93,10 +94,13 @@
     var isM = window.matchMedia ? window.matchMedia('(max-width:760px)').matches : (window.innerWidth<=760);
     /* 手机端展开菜单时隐藏悬浮定位按钮 */
     if(locFloat) locFloat.style.display = (isM && !on) ? 'none' : '';
-    /* 关键：微信 X5 内核把地图 WebGL canvas 提升为独立合成层，无视 z-index 并吃掉触摸。
-       展开菜单时让地图容器不接收指针事件，点击/下滑才能落到菜单上；收起时恢复。 */
+    /* 关键：WebKit 里地图 WebGL canvas 会提升为独立合成层吃掉菜单触摸。
+       展开菜单时让地图彻底退出命中测试（visibility + pointer-events 双保险）。 */
     var mapEl = document.getElementById('map');
-    if(isM && mapEl) mapEl.style.pointerEvents = on ? '' : 'none';
+    if(isM && mapEl){
+      mapEl.style.pointerEvents = on ? '' : 'none';
+      mapEl.style.visibility = on ? '' : 'hidden';
+    }
     setTimeout(function(){ try{ if(window.map && map.resize) map.resize(); }catch(e){} }, 230);
   };
   /* 部分 WebView 对内联 onclick 支持不稳定，用 addEventListener 再绑一次（幂等） */
