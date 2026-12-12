@@ -20,6 +20,8 @@
   /* 悬浮定位按钮：独立于菜单，手机端收起菜单时也能点 */
   #btnLocFloat { position:absolute; right:14px; bottom:24px; width:44px; height:44px; line-height:40px; text-align:center; border:1px solid #e5e7eb; background:#fff; color:#2563eb; border-radius:50%; box-shadow:0 2px 12px rgba(0,0,0,.2); cursor:pointer; font-size:21px; z-index:99999; padding:0; pointer-events:auto; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #btnLocFloat:hover { background:#eff6ff; }
+  /* 点地图收起菜单：透明遮罩，位于菜单(1000)之下、地图之上 */
+  #scrim { position:absolute; inset:0; z-index:50; display:none; background:transparent; cursor:pointer; }
   #side header { padding:18px 18px 12px; border-bottom:1px solid #eef0f2; }
   #side h1 { margin:0; font-size:19px; font-weight:800; letter-spacing:.5px; }
   #side h1 span { color:#c2410c; }
@@ -101,6 +103,9 @@
       mapEl.style.pointerEvents = on ? '' : 'none';
       mapEl.style.visibility = on ? '' : 'hidden';
     }
+    /* 菜单展开时铺透明遮罩接收地图区点击，用于收起菜单；位于菜单下层不影响菜单操作 */
+    var scrim = document.getElementById('scrim');
+    if(scrim) scrim.style.display = (!on && isM) ? 'block' : 'none';
     setTimeout(function(){ try{ if(window.map && map.resize) map.resize(); }catch(e){} }, 230);
   };
   /* 部分 WebView 对内联 onclick 支持不稳定，用 addEventListener 再绑一次（幂等） */
@@ -111,6 +116,8 @@
     if(u) u.addEventListener('click', function(e){ e.preventDefault(); window.__foldMenu(false); });
     var l = document.getElementById('btnLocFloat');
     if(l) l.addEventListener('click', function(e){ e.preventDefault(); window.__locateMe && window.__locateMe(); });
+    var sc = document.getElementById('scrim');
+    if(sc) sc.addEventListener('click', function(){ window.__foldMenu && window.__foldMenu(true); });
   });
 </script>
 <script src="https://map.qq.com/api/gljs?v=1.exp&libraries=service&key=XPMBZ-J6M6H-2GBDD-W3URU-WDIZF-ZPF3G"></script>
@@ -126,7 +133,7 @@
     <div id="tools">
       <input id="search" type="text" placeholder="搜景点名 / 区域 / 关键词…">
       <div class="btns">
-        <button id="btnAll" class="primary">全选</button>
+        <button id="btnAll">全选</button>
         <button id="btnNone">清空</button>
         <button id="btnFit">看全城</button>
         <button id="btnLoc">我的位置</button>
@@ -151,10 +158,29 @@
         资料：文旅部、国家文物局、住建部、北京市政府/市文物局/市园林绿化局等公开名录整理。
       </div>
     </details>
+
+    <details id="cloudBox" style="margin:10px 12px 16px;border-top:1px solid #e5e7eb;padding-top:10px">
+      <summary style="cursor:pointer;font-size:12px;color:#0369a1;font-weight:600">☁ 跨设备同步（已去/待去）</summary>
+      <div style="font-size:11px;color:#6b7280;line-height:1.6;padding-top:8px">
+        手机和电脑填<strong style="color:#374151">同样的三项</strong>，标记即可自动同步。
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+          <input id="sbUrl" type="text" placeholder="Supabase URL，如 https://xxxx.supabase.co">
+          <input id="sbKey" type="text" placeholder="publishable key 或 anon key（非 secret/service_role）">
+          <input id="sbCode" type="text" placeholder="同步码：自定一串较长的词，如 Beijing-Map-2026-xy">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="sbSave" style="flex:1;min-width:88px">保存并同步</button>
+            <button id="sbPull" style="flex:1;min-width:88px">从云端拉取</button>
+          </div>
+          <div id="sbStatus" style="color:#6b7280;min-height:15px">未配置：当前仅保存在本机</div>
+          <div style="font-size:10px;color:#9ca3af">首次请在 Supabase 建表（见随附的建表指南.md）。同步码相当于密码，别用太简单的。</div>
+        </div>
+      </div>
+    </details>
   </aside>
   <div id="map"></div>
   <button id="btnUnfold" title="展开左侧菜单" aria-label="展开左侧菜单" onclick="window.__foldMenu&&window.__foldMenu(false)">☰</button>
   <button id="btnLocFloat" title="显示我的位置" aria-label="显示我的位置" onclick="window.__locateMe&&window.__locateMe()">◎</button>
+  <div id="scrim" title="点击地图收起菜单"></div>
 </div>
 
 <script>
@@ -901,7 +927,7 @@ function levelBadge(level){
 function showPoint(p){
   const tags = p.cats.map(k=>CATS.find(c=>c.k===k)).filter(Boolean).map(c=>
     '<span style="display:inline-block;background:'+c.c+';color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;margin:3px 4px 0 0">'+c.n+'</span>').join('');
-  const html = '<div style="position:relative;width:340px;max-height:430px;overflow-y:auto;background:#fff;'
+  const html = '<div ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()" style="position:relative;width:340px;max-height:430px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#fff;'
     + 'border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);'
     + 'padding:14px 16px 16px;box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,\'PingFang SC\',\'Microsoft YaHei\',sans-serif;word-break:break-word;line-height:1.6">'
     + '<div style="position:absolute;left:50%;bottom:-8px;transform:translateX(-50%) rotate(45deg);width:14px;height:14px;background:#fff;border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb"></div>'
@@ -911,7 +937,11 @@ function showPoint(p){
     + (p.level ? levelBadge(p.level) : '')
     + (p.open ? '<div style="font-size:11.5px;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;padding:5px 8px;margin-top:8px;line-height:1.45">◷ 开放：'+p.open+'</div>' : '')
     + (p.ticket ? '<div style="font-size:11.5px;color:#92400e;background:#fefce8;border:1px solid #fde68a;border-radius:6px;padding:5px 8px;margin-top:6px;line-height:1.45">🎫 通票：'+p.ticket+'（以官方公告为准）</div>' : '')
-    + '<div style="font-size:12.5px;color:#374151;margin-top:9px;white-space:normal">'+p.s+'</div></div>';
+    + '<div style="font-size:12.5px;color:#374151;margin-top:9px;white-space:normal">'+p.s+'</div>'
+    + '<div style="display:flex;gap:8px;margin-top:11px;padding-top:9px;border-top:1px solid #f0f1f3">'
+    + '<button onclick="window.__markVisit(&quot;'+p.id+'&quot;,&quot;gone&quot;)" style="flex:1;padding:6px 0;border-radius:7px;border:1px solid '+(visitState[p.id]==='gone'?'#16a34a':'#d1d5db')+';background:'+(visitState[p.id]==='gone'?'#16a34a':'#fff')+';color:'+(visitState[p.id]==='gone'?'#fff':'#374151')+';font-size:12px;cursor:pointer">'+(visitState[p.id]==='gone'?'✓ 已去':'标记已去')+'</button>'
+    + '<button onclick="window.__markVisit(&quot;'+p.id+'&quot;,&quot;want&quot;)" style="flex:1;padding:6px 0;border-radius:7px;border:1px solid '+(visitState[p.id]==='want'?'#eab308':'#d1d5db')+';background:'+(visitState[p.id]==='want'?'#eab308':'#fff')+';color:'+(visitState[p.id]==='want'?'#fff':'#374151')+';font-size:12px;cursor:pointer">'+(visitState[p.id]==='want'?'★ 待去':'标记待去')+'</button>'
+    + '</div></div>';
   info.setContent(html);
   info.setPosition(new TMap.LatLng(p.lat,p.lng));
   info.open();
@@ -936,13 +966,12 @@ const searchEl = document.getElementById('search');
 const statEl = document.getElementById('stat');
 const groups = {};
 
-CATS.forEach(c=>{
-  const members = points.filter(p=>p.cats.includes(c.k));
+function makeGroup(c, members){
   const group = document.createElement('div');
   group.className = 'group';
   const head = document.createElement('div');
   head.className = 'cat-head';
-  head.innerHTML = '<input type="checkbox" class="catcb" checked>'
+  head.innerHTML = '<input type="checkbox" class="catcb">'
     + '<span class="dot" style="background:'+c.c+'"></span>'
     + '<span class="txt"><span class="nm">'+c.n+'<span class="num">'+members.length+' 处</span></span>'
     + '<span class="tip">'+c.tip+'</span></span>'
@@ -951,24 +980,22 @@ CATS.forEach(c=>{
   list.className = 'cat-list';
   members.forEach(p=>{
     const row = document.createElement('div');
-    row.className = 'poi on';
+    row.className = 'poi';
     row.dataset.id = p.id;
     const lvColor = {'一级':'#dc2626','二级':'#ea580c','三级':'#2563eb','未定级':'#9ca3af'};
     const lvTag = p.level ? '<span style="font-size:9px;color:#fff;background:'+(lvColor[p.level]||'#9ca3af')+';border-radius:4px;padding:0 4px;margin-left:4px;flex:0 0 auto">'+p.level+'</span>' : '';
-    row.innerHTML = '<input type="checkbox" class="poicb" checked>'
+    row.innerHTML = '<input type="checkbox" class="poicb">'
       + '<span class="pname" style="display:flex;align-items:center">'+p.n+lvTag+(p.ticket?'<span style="font-size:9px;color:#92400e;background:#fef3c7;border-radius:4px;padding:0 4px;margin-left:4px;flex:0 0 auto">通票</span>':'')+'</span>'
       + '<span class="pd" title="'+(p.open||'')+'">'+p.d+'</span>'
       + '<span class="loc" title="在地图上定位">◎</span>';
     list.appendChild(row);
   });
   group.appendChild(head); group.appendChild(list);
-  catsBox.appendChild(group);
-  groups[c.k] = { group, head, list, members, cb: head.querySelector('.catcb') };
-});
+  return { group, head, list, members, cb: head.querySelector('.catcb') };
+}
 
-// 类别复选框：整类勾选；点击行其余区域：展开/收起
-Object.keys(groups).forEach(k=>{
-  const g = groups[k];
+// 组内事件：整类勾选 / 点整行切换勾选 / 点 ◎ 定位 / 点标题展开
+function bindGroupEvents(g){
   const cb = g.cb;
   cb.addEventListener('click', e=>e.stopPropagation());
   cb.addEventListener('change', ()=>{
@@ -980,17 +1007,153 @@ Object.keys(groups).forEach(k=>{
     const row = e.target.closest('.poi');
     if(!row) return;
     const p = byId[row.dataset.id];
-    const box = row.querySelector('.poicb');
-    if(e.target===box){
-      box.checked ? chosen.add(p.id) : chosen.delete(p.id);
-      syncGroupUI(); render(); return;
+    // 点定位图标：地图飞过去并弹详情，不改变勾选
+    if(e.target.closest('.loc')){
+      map.setCenter(new TMap.LatLng(p.lat,p.lng));
+      map.setZoom(14);
+      showPoint(p);
+      return;
     }
-    // 点名称或定位图标：地图飞过去并弹详情，不改变勾选
-    map.setCenter(new TMap.LatLng(p.lat,p.lng));
-    map.setZoom(14);
-    showPoint(p);
+    // 点整行（含方框）：切换勾选
+    if(chosen.has(p.id)) chosen.delete(p.id); else chosen.add(p.id);
+    syncGroupUI(); render();
   });
+}
+
+// 普通类别组
+CATS.forEach(c=>{
+  const g = makeGroup(c, points.filter(p=>p.cats.includes(c.k)));
+  catsBox.appendChild(g.group);
+  groups[c.k] = g;
+  bindGroupEvents(g);
 });
+
+// ===== 已去 / 待去（localStorage 持久化）=====
+const VISIT_KEY = 'bjmap_visit_v1';
+let visitState = {};
+try{ visitState = JSON.parse(localStorage.getItem(VISIT_KEY)||'{}')||{}; }catch(e){}
+const VISIT_CATS = [
+  {k:'gone', n:'✅ 已去', c:'#16a34a', tip:'你标记已经去过的地点'},
+  {k:'want', n:'⭐ 待去', c:'#eab308', tip:'你标记想要去的地点'}
+];
+function buildVisitGroups(){
+  VISIT_CATS.forEach(c=>{ if(groups[c.k]){ groups[c.k].group.remove(); delete groups[c.k]; } });
+  VISIT_CATS.slice().reverse().forEach(c=>{
+    const g = makeGroup(c, points.filter(p=>visitState[p.id]===c.k));
+    catsBox.insertBefore(g.group, catsBox.firstChild);
+    groups[c.k] = g;
+    bindGroupEvents(g);
+  });
+}
+buildVisitGroups();
+window.__markVisit = function(id, st){
+  if(visitState[id]===st) delete visitState[id]; else visitState[id]=st;
+  visitTs[id]=Date.now();
+  try{ localStorage.setItem(VISIT_KEY, JSON.stringify(visitState)); localStorage.setItem(SB_TS_KEY, JSON.stringify(visitTs)); }catch(e){}
+  if(window.__sbPushSoon) window.__sbPushSoon();
+  buildVisitGroups(); syncGroupUI();
+  const p = byId[id]; if(p) showPoint(p);
+};
+
+// ===== 跨设备云同步：Supabase REST + 同步码（无登录）=====
+// 配置存 localStorage；云端与本地按 id 取较新者合并；失败自动降级为纯本地。
+var SB_CFG_KEY = 'bjmap_sb_cfg';
+var SB_TS_KEY  = 'bjmap_visit_ts';   // 每个 id 的本地修改时间戳
+var sbCfg = {};
+try{ sbCfg = JSON.parse(localStorage.getItem(SB_CFG_KEY)||'{}')||{}; }catch(e){ sbCfg={}; }
+var visitTs = {};
+try{ visitTs = JSON.parse(localStorage.getItem(SB_TS_KEY)||'{}')||{}; }catch(e){ visitTs={}; }
+function sbSaveCfg(){
+  try{
+    sbCfg = {
+      url: (document.getElementById('sbUrl').value||'').trim().replace(/\/+$/,''),
+      key: (document.getElementById('sbKey').value||'').trim(),
+      code:(document.getElementById('sbCode').value||'').trim()
+    };
+    localStorage.setItem(SB_CFG_KEY, JSON.stringify(sbCfg));
+  }catch(e){}
+}
+function sbStatus(msg, color){
+  var el=document.getElementById('sbStatus');
+  if(el){ el.textContent=msg; el.style.color=color||'#6b7280'; }
+}
+function sbReady(){ return !!(sbCfg.url && sbCfg.key && sbCfg.code); }
+function sbHeaders(){
+  // 新一代 key（sb_publishable_/sb_secret_）不是 JWT，只能走 apikey 头；
+  // 旧版 anon JWT（eyJ...）两个头都发，保持兼容。
+  var isNewKey = /^sb_(publishable|secret)_/.test(sbCfg.key||'');
+  var h = { 'apikey':sbCfg.key,
+            'Content-Type':'application/json',
+            'Prefer':'resolution=merge-duplicates,return=minimal' };
+  if(!isNewKey) h['Authorization'] = 'Bearer ' + sbCfg.key;
+  return h;
+}
+// 合并：云端 state 与本地 state 按每个 id 的时间戳取较新者
+function sbMerge(remoteState, remoteTs){
+  var ids = {};
+  Object.keys(visitState).forEach(function(id){ ids[id]=1; });
+  Object.keys(remoteState||{}).forEach(function(id){ ids[id]=1; });
+  Object.keys(ids).forEach(function(id){
+    var lt = visitTs[id]||0, rt = (remoteTs&&remoteTs[id])||0;
+    if(rt > lt){
+      if(remoteState[id]) visitState[id]=remoteState[id]; else delete visitState[id];
+      visitTs[id]=rt;
+    }
+  });
+  try{
+    localStorage.setItem(VISIT_KEY, JSON.stringify(visitState));
+    localStorage.setItem(SB_TS_KEY, JSON.stringify(visitTs));
+  }catch(e){}
+}
+window.__sbPull = function(silent){
+  if(!sbReady()){ if(!silent) sbStatus('请填写 URL、key 和同步码', '#b91c1c'); return; }
+  sbStatus('正在从云端拉取…', '#2563eb');
+  fetch(sbCfg.url+'/rest/v1/bjmap_state?code=eq.'+encodeURIComponent(sbCfg.code)+'&select=state,ts,updated_at',
+        { headers:sbHeaders() })
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(rows){
+      if(rows && rows.length){
+        var row=rows[0];
+        sbMerge(row.state||{}, row.ts||{});
+        buildVisitGroups(); syncGroupUI();
+        sbStatus('已同步（'+Object.keys(visitState).length+' 处标记）', '#15803d');
+      }else{
+        sbStatus('云端暂无数据；标记后会自动上传', '#15803d');
+      }
+    })
+    .catch(function(e){ sbStatus('拉取失败：'+e.message+'（仍可用本机）', '#b91c1c'); });
+};
+var sbPushTimer=null;
+window.__sbPushSoon = function(){
+  if(!sbReady()) return;
+  clearTimeout(sbPushTimer);
+  sbPushTimer=setTimeout(function(){ window.__sbPush(); }, 500);
+};
+window.__sbPush = function(){
+  if(!sbReady()) return;
+  sbStatus('正在上传…', '#2563eb');
+  var body = { code:sbCfg.code, state:visitState, ts:visitTs, updated_at:new Date().toISOString() };
+  fetch(sbCfg.url+'/rest/v1/bjmap_state', { method:'POST', headers:sbHeaders(), body:JSON.stringify(body) })
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); sbStatus('已保存到云端 ✓', '#15803d'); })
+    .catch(function(e){ sbStatus('上传失败：'+e.message+'（已存本机）', '#b91c1c'); });
+};
+(function initCloudUI(){
+  var u=document.getElementById('sbUrl'), k=document.getElementById('sbKey'), c=document.getElementById('sbCode');
+  if(!u||!k||!c) return;
+  u.value=sbCfg.url||''; k.value=sbCfg.key||''; c.value=sbCfg.code||'';
+  if(sbReady()) sbStatus('已配置，打开时自动同步', '#15803d');
+  document.getElementById('sbSave').addEventListener('click', function(){
+    sbSaveCfg();
+    if(sbReady()){ localStorage.setItem(SB_TS_KEY, JSON.stringify(visitTs)); window.__sbPull(); }
+    else sbStatus('三项都要填', '#b91c1c');
+  });
+  document.getElementById('sbPull').addEventListener('click', function(){
+    sbSaveCfg(); window.__sbPull();
+  });
+  // 打开页面自动拉取一次
+  if(sbReady()) setTimeout(function(){ window.__sbPull(true); }, 400);
+})();
+
 
 let chosen = new Set();  // 默认清空，不预选任何点位；用户按需勾选类别查看
 
@@ -999,7 +1162,7 @@ function syncGroupUI(){
   Object.keys(groups).forEach(k=>{
     const g = groups[k];
     const n = g.members.filter(p=>chosen.has(p.id)).length;
-    g.cb.checked = n===g.members.length;
+    g.cb.checked = g.members.length>0 && n===g.members.length;
     g.cb.indeterminate = n>0 && n<g.members.length;
     g.list.querySelectorAll('.poi').forEach(row=>{
       const on = chosen.has(row.dataset.id);
@@ -1023,6 +1186,7 @@ function render(){
   }));
   markers.setGeometries(geoms);
   statEl.textContent = '显示 '+list.length+' 处 / 共 '+points.length+' 处（已勾选 '+chosen.size+' 处）';
+  document.getElementById('btnAll').classList.toggle('primary', points.length>0 && chosen.size===points.length);
   // 搜索时：列表过滤、自动展开命中类别、更新各类命中数
   Object.keys(groups).forEach(k=>{
     const g = groups[k];
@@ -1166,34 +1330,41 @@ render();
 // 打开页面即自动定位到当前位置；silent=true 表示失败不弹窗，自动降级 IP 定位
 setTimeout(function(){ try{ locateMe(true); }catch(e){} }, 600);
 
-// ===== 浏览器缩放时菜单保持原尺寸：用 zoom 反向补偿，只有地图随缩放变化 =====
+// ===== 触控板双指缩放：作用于地图比例尺，而非缩放整个页面 =====
 (function(){
-  const side = document.getElementById('side');
-  const unfold = document.getElementById('btnUnfold');
-  const baseDPR = window.devicePixelRatio || 1;
-  let lastScale = 1;
-  var mqMobile = window.matchMedia ? window.matchMedia('(max-width:760px)') : null;
-  function isMobile(){ return mqMobile ? mqMobile.matches : (window.innerWidth <= 760); }
-  function compensate(){
-    // 手机端是抽屉布局，不做桌面缩放补偿（否则会把 ☰ 按钮缩小到点不中）
-    if(isMobile()){
-      if(side.style.zoom){ side.style.zoom=''; unfold.style.zoom=''; lastScale=1; }
-      return;
-    }
-    const dpr = window.devicePixelRatio || 1;
-    const browserZoom = dpr / baseDPR;   // 浏览器放大比例
-    const z = 1 / browserZoom;           // 菜单反向补偿
-    if(Math.abs(z - lastScale) < 0.001) return;
-    lastScale = z;
-    side.style.zoom = z;
-    // 展开按钮保持固定尺寸，绝不被缩放
-    unfold.style.zoom = '';
-    setTimeout(()=>{ try{ if(window.map && map.resize) map.resize(); }catch(e){} }, 60);
+  const mapEl = document.getElementById('map');
+  if(!mapEl) return;
+  let acc = 0, timer = null;
+  function applyZoom(delta){
+    try{
+      const z = (typeof map.getZoom==='function') ? map.getZoom() : 10;
+      map.setZoom(Math.max(3, Math.min(18, z + delta)));
+    }catch(e){}
   }
-  window.addEventListener('resize', compensate);
-  if(window.visualViewport) window.visualViewport.addEventListener('resize', compensate);
-  setInterval(compensate, 250);
-  compensate();
+  // Chrome/Edge：触控板捏合 => ctrl+wheel；普通滚轮不拦截，交还地图 SDK 平移/缩放
+  mapEl.addEventListener('wheel', function(e){
+    if(!e.ctrlKey) return;
+    e.preventDefault();
+    acc += (-e.deltaY) / 120;
+    if(acc > 3) acc = 3; if(acc < -3) acc = -3;
+    if(timer) return;
+    timer = setTimeout(function(){
+      const d = acc; acc = 0; timer = null;
+      if(Math.abs(d) > 0.01) applyZoom(d);
+    }, 60);
+  }, {passive:false});
+  // Safari：捏合 => gesture 事件
+  let gStart = null;
+  mapEl.addEventListener('gesturestart', function(e){
+    e.preventDefault();
+    try{ gStart = (typeof map.getZoom==='function') ? map.getZoom() : 10; }catch(err){ gStart = null; }
+  }, {passive:false});
+  mapEl.addEventListener('gesturechange', function(e){
+    e.preventDefault();
+    if(gStart==null || !e.scale) return;
+    applyZoom((gStart + Math.log(e.scale)/Math.LN2) - ((typeof map.getZoom==='function') ? map.getZoom() : gStart));
+  }, {passive:false});
+  mapEl.addEventListener('gestureend', function(e){ e.preventDefault(); gStart = null; }, {passive:false});
 })();
 
 // 手机端默认收起抽屉，地图全屏；桌面端默认展开
